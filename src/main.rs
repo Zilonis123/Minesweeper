@@ -4,21 +4,19 @@ use eframe::{App, Frame, egui};
 pub mod game;
 use crate::game::minesweeper;
 
-// Window
-const WINDOW_WIDTH: f32 = 600.0;
-const WINDOW_HEIGHT: f32 = 650.0;
-
 // Board
 const CELL_SIZE: f32 = 50.0;
-const CELL_GAP: f32 = 2.0;
+const CELL_GAP: f32 = 0.0;
 
 // Space around the board
 const SECTION_SPACING: f32 = 8.0;
 const EXTRA_HEIGHT: f32 = 70.0; // room for the labels and the New Game button
 
 // Cell colors
-const HIDDEN_COLOR: egui::Color32 = egui::Color32::GRAY;
-const REVEALED_COLOR: egui::Color32 = egui::Color32::LIGHT_GRAY;
+const HIDDEN_COLOR_1: egui::Color32 = egui::Color32::GRAY;
+const HIDDEN_COLOR_2: egui::Color32 = egui::Color32::LIGHT_GRAY;
+const REVEALED_COLOR_1: egui::Color32 = egui::Color32::from_rgb(154, 194, 201); // Light blue
+const REVEALED_COLOR_2: egui::Color32 = egui::Color32::from_rgb(138, 161, 177); // Cool Steel
 const MINE_CELL_COLOR: egui::Color32 = egui::Color32::from_rgb(220, 80, 70);
 const MINE_COLOR: egui::Color32 = egui::Color32::from_rgb(30, 30, 30);
 const FLAG_COLOR: egui::Color32 = egui::Color32::from_rgb(210, 30, 30);
@@ -65,12 +63,21 @@ fn draw_flag(painter: &egui::Painter, rect: egui::Rect) {
 
 struct MyApp {
     game: minesweeper::Game,
+    bombs: usize,
+    width: usize,
+    heigth: usize
 }
 
 impl Default for MyApp {
     fn default() -> Self {
+        let bombs = 20;
+        let width = 18;
+        let heigth = 10;
         Self {
-            game: minesweeper::Game::new(),
+            game: minesweeper::Game::new(width, heigth, bombs),
+            bombs,
+            width,
+            heigth
         }
     }
 }
@@ -99,10 +106,10 @@ impl MyApp {
                         let value = cell.number.to_string();
                         let mut button_text = "";
                         let mut button_color = egui::Color32::WHITE;
-                        let mut background_color = HIDDEN_COLOR;
+                        let mut background_color = if (row+col)%2 == 0 {HIDDEN_COLOR_1} else {HIDDEN_COLOR_2};
 
                         if cell.revealed {
-                            background_color = REVEALED_COLOR;
+                            background_color = if (row+col)%2 == 0 {REVEALED_COLOR_1} else {REVEALED_COLOR_2};
                             if cell.bomb {
                                 background_color = MINE_CELL_COLOR;
                             } else if cell.number != 0 {
@@ -117,7 +124,9 @@ impl MyApp {
 
                         let button = egui::Button::new(text)
                             .min_size(egui::vec2(CELL_SIZE, CELL_SIZE))
-                            .fill(background_color);
+                            .fill(background_color)
+                            .corner_radius(0)
+                            .stroke(egui::Stroke::new(0.5, egui::Color32::DARK_GRAY));
 
                         let response = ui.add(button);
 
@@ -132,9 +141,15 @@ impl MyApp {
                             self.game.reveal(row, col);
                         }
 
-                        if response.secondary_clicked() && !self.game.game_over {
+                        else if response.secondary_clicked() && !self.game.game_over && !cell.revealed {
                             cell.flag(&mut self.game);
                         }
+
+                        else if response.hovered() && !cell.revealed {
+                            ui.painter()
+                            .rect_filled(response.rect, 0, egui::Color32::from_white_alpha(100));
+                        }
+
                     }
                     ui.end_row(); // start the next row
                 }
@@ -169,24 +184,40 @@ impl App for MyApp {
 
                 ui.vertical_centered(|ui| {
                     if ui.button("New Game").clicked() {
-                        self.game = minesweeper::Game::new();
+                        self.game = minesweeper::Game::new(self.width, self.heigth, self.bombs);
                     }
+
+                    ui.label("Bombs:");
+                    let max_bombs = self.game.width * self.game.height / 2;
+
+                    ui.allocate_ui(egui::vec2(200.0, 20.0), |ui| {
+                        ui.spacing_mut().slider_width = 150.0;
+                        ui.add(egui::Slider::new(&mut self.bombs, 5..=max_bombs));
+                    });
                 });
             });
         });
     }
 }
 
+
+fn window_size(game: &minesweeper::Game) -> egui::Vec2 {
+    let padding = 100.0;
+
+    let step = CELL_SIZE + CELL_GAP;
+    let width = game.width as f32 * step - CELL_GAP + padding;
+    let height = game.height as f32 * step - CELL_GAP + EXTRA_HEIGHT + padding;
+
+    egui::vec2(width.max(250.0), height) // keep room for the slider
+}
+
 fn main() -> eframe::Result<()> {
+    let app = MyApp::default();
+
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([WINDOW_WIDTH, WINDOW_HEIGHT]),
+        viewport: egui::ViewportBuilder::default().with_inner_size(window_size(&app.game)),
         ..Default::default()
     };
 
-    eframe::run_native(
-        "Minesweeper", // Window title
-        options,
-        Box::new(|_cc| Ok(Box::new(MyApp::default()))),
-    )
+    eframe::run_native("Minesweeper", options, Box::new(|_cc| Ok(Box::new(app))))
 }

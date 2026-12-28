@@ -80,16 +80,13 @@ pub mod minesweeper {
     }
 
     impl Game {
-        pub fn new() -> Self {
-
-            const BOMBS: usize = 10;
-
-            let grid = Game::generate_new_grid(9,9, BOMBS);
+        pub fn new(width: usize, height: usize, bombs: usize) -> Self {
+            let grid = Game::generate_new_grid(width,height, bombs);
             Self {
-                width: 9,
-                height: 9,
+                width,
+                height,
                 grid: grid,
-                bombs: BOMBS,
+                bombs: bombs,
                 game_over: false,
                 flags: 0
             }
@@ -97,9 +94,31 @@ pub mod minesweeper {
             
         }
 
-        pub fn reveal(&mut self, row: usize, col: usize) {
+        pub fn is_first_move(&self) -> bool {
+            self.grid.iter().flatten().all(|c| !c.revealed)
+        }
 
+        pub fn reveal(&mut self, row: usize, col: usize) {
             let mut cell = self.grid[row][col];
+
+            /* Check if it's the first revealed cell and if it's a bomb then move it to a different place
+             so the game doesn't end
+             Also if its the first move and it's not a bomb and we click on a tile thats a bomb we have to reveal 
+             atleast all of the neighbors except bombs
+            */
+            let first_move = self.is_first_move();
+
+            if cell.bomb && first_move {
+                cell.bomb = false;
+
+                // original minesweeper also does this......
+                if !self.grid[0][0].bomb {
+                    self.grid[0][0].bomb = true;
+                } else {
+                    self.bombs -= 1;
+                }
+            }
+
             cell.revealed = true;
 
             if cell.bomb && !self.game_over {
@@ -121,6 +140,15 @@ pub mod minesweeper {
             if neighboring_bombs > 0 {
                 cell.number = neighboring_bombs as u8;
                 self.grid[row][col] = cell;
+
+                // If its first move reveal its neighbors
+                if first_move {
+                    for neighbor in neighbors.iter().filter(|n| !n.bomb) {
+                        if !neighbor.revealed {
+                            self.reveal(neighbor.row, neighbor.col);
+                        }
+                    }
+                }
             } else {
                 self.grid[row][col] = cell;
                 for neighbor in neighbors.iter().filter(|n| !n.bomb) {
@@ -129,6 +157,8 @@ pub mod minesweeper {
                     }
                 }
             }
+
+            
         }
 
         fn generate_new_grid(width: usize, height: usize, bombs: usize) -> Vec<Vec<Cell>> {
