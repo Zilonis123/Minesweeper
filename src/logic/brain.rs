@@ -51,13 +51,11 @@ pub mod solver {
         for cell in uncovered_cells {
             let neighbors = cell.get_neighbors(game);
             let flagged_neighbors = neighbors.iter().filter(|c| c.flag).count();
-            let empty_neighbors = neighbors.iter().filter(|c| c.number == 0 && !c.revealed);
+            let empty_neighbors = neighbors.iter().filter(|c| c.number == 0 && !c.revealed && !c.flag);
             let empty_neighbor_count = empty_neighbors.clone().count();
 
-            // Doesnt count flagged neighbors for some reason!!! FIXXXXXXXX
-
             if empty_neighbor_count+flagged_neighbors == cell.number as usize {
-                // its free to flag if the flags were correct (they probably don't exist)
+                // its free to flag if the flags were correct
                 for empty_cell in empty_neighbors {
                     if checked.contains(&(empty_cell.row, empty_cell.col)) {continue;}
                     moves.push(Move{
