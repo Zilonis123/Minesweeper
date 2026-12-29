@@ -4,7 +4,7 @@ pub mod minesweeper {
     use rand::seq::IteratorRandom;
 
 
-    #[derive(Copy, Clone, Debug)]
+    #[derive(Copy, Clone, Debug, PartialEq)]
     pub struct Cell {
         pub row: usize,
         pub col: usize,
@@ -31,41 +31,20 @@ pub mod minesweeper {
             }
         }
 
-        pub fn get_neighbors(&self, game: &mut Game) -> Vec<Cell> {
-            let mut neighbors: Vec<Cell> = Vec::new();
+        pub fn get_neighbors(&self, game: &Game) -> Vec<Cell> {
+            let mut neighbors: Vec<Cell> = Vec::with_capacity(8);
 
-            // rows
-            if self.row != 0 {
-                neighbors.push(game.grid[self.row-1][self.col]);
-                if self.col != 0 {
-                    neighbors.push(game.grid[self.row-1][self.col-1]);
-                }
-                if self.col != game.width-1 {
-                    neighbors.push(game.grid[self.row-1][self.col+1]);
-                }
-            }
+            let rows = self.row.saturating_sub(1)..=(self.row + 1).min(game.height - 1);
+            let cols = self.col.saturating_sub(1)..=(self.col + 1).min(game.width - 1);
 
-            if self.row != game.height-1 {
-                neighbors.push(game.grid[self.row+1][self.col]);
-                if self.col != 0 {
-                    neighbors.push(game.grid[self.row+1][self.col-1]);
-                }
-                if self.col != game.width-1 {
-                    neighbors.push(game.grid[self.row+1][self.col+1]);
+            for row in rows {
+                for col in cols.clone() {
+                    if (row, col) == (self.row, self.col) {
+                        continue;
+                    }
+                    neighbors.push(game.grid[row][col]);
                 }
             }
-
-            if self.col != 0 {
-                neighbors.push(game.grid[self.row][self.col-1]);
-            }
-            if self.col != game.width-1 {
-                neighbors.push(game.grid[self.row][self.col+1]);
-            }
-
-            // columns
-            
-
-            
 
             neighbors
         }

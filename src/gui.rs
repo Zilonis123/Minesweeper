@@ -2,24 +2,34 @@ use eframe::{App, Frame, egui};
 use crate::logic::{brain::solver::hint, brain::solver::Move, brain::solver::Action, game::minesweeper};
 
 // Board
-const CELL_SIZE: f32 = 50.0;
-const CELL_GAP: f32 = 0.0;
+const CELL_SIZE: f32 = 44.0; // largest size; cells shrink to fit the window
+const MIN_CELL_SIZE: f32 = 20.0;
+const CELL_GAP: f32 = 3.0;
+const CELL_RADIUS: u8 = 6;
 
 // Space around the board
-const SECTION_SPACING: f32 = 8.0;
-const EXTRA_HEIGHT: f32 = 70.0; // room for the labels and the New Game button
+const SECTION_SPACING: f32 = 12.0;
+const MARGIN: i8 = 20;
+const EXTRA_HEIGHT: f32 = 200.0; // room for the header, buttons and sliders
+const MIN_WIDTH: f32 = 320.0;
+
+// Window colors
+const BACKGROUND_COLOR: egui::Color32 = egui::Color32::from_rgb(28, 32, 40);
+const TEXT_COLOR: egui::Color32 = egui::Color32::from_rgb(225, 230, 238);
 
 // Cell colors
-const HIDDEN_COLOR_1: egui::Color32 = egui::Color32::GRAY;
-const HIDDEN_COLOR_2: egui::Color32 = egui::Color32::LIGHT_GRAY;
-const REVEALED_COLOR_1: egui::Color32 = egui::Color32::from_rgb(154, 194, 201); // Light blue
-const REVEALED_COLOR_2: egui::Color32 = egui::Color32::from_rgb(138, 161, 177); // Cool Steel
+const HIDDEN_COLOR_1: egui::Color32 = egui::Color32::from_rgb(92, 112, 140);
+const HIDDEN_COLOR_2: egui::Color32 = egui::Color32::from_rgb(84, 103, 130);
+const REVEALED_COLOR_1: egui::Color32 = egui::Color32::from_rgb(226, 230, 236);
+const REVEALED_COLOR_2: egui::Color32 = egui::Color32::from_rgb(214, 219, 227);
 const MINE_CELL_COLOR: egui::Color32 = egui::Color32::from_rgb(220, 80, 70);
 const MINE_COLOR: egui::Color32 = egui::Color32::from_rgb(30, 30, 30);
-const FLAG_COLOR: egui::Color32 = egui::Color32::from_rgb(210, 30, 30);
-const POLE_COLOR: egui::Color32 = egui::Color32::from_rgb(40, 40, 40);
+const FLAG_COLOR: egui::Color32 = egui::Color32::from_rgb(235, 64, 52);
+const POLE_COLOR: egui::Color32 = egui::Color32::from_rgb(25, 25, 25);
 
-    
+// Hint outlines
+const HINT_DIG_COLOR: egui::Color32 = egui::Color32::from_rgb(80, 220, 120);
+const HINT_FLAG_COLOR: egui::Color32 = egui::Color32::from_rgb(255, 205, 60);
 
 /// Draws a mine: a black ball with spikes and a small shine.
 fn draw_mine(painter: &egui::Painter, rect: egui::Rect) {
@@ -60,6 +70,14 @@ fn draw_flag(painter: &egui::Painter, rect: egui::Rect) {
     ));
 }
 
+/// A large number with a small caption under it.
+fn draw_counter(ui: &mut egui::Ui, align: egui::Align, caption: &str, value: String) {
+    ui.with_layout(egui::Layout::top_down(align), |ui| {
+        ui.label(egui::RichText::new(value).size(26.0).strong());
+        ui.label(egui::RichText::new(caption).size(12.0).weak());
+    });
+}
+
 pub struct MyApp {
     pub game: minesweeper::Game,
     bombs: usize,
@@ -86,20 +104,21 @@ impl Default for MyApp {
 impl MyApp {
     fn get_color_of_cell(&self, number: u8) -> egui::Color32 {
         match number {
-            1 => egui::Color32::BLACK,
-            2 => egui::Color32::BLUE,
-            3 => egui::Color32::ORANGE,
-            4 => egui::Color32::RED,
-            5 => egui::Color32::DARK_BLUE,
-            6 => egui::Color32::GREEN,
-            _ => egui::Color32::WHITE,
+            1 => egui::Color32::from_rgb(30, 90, 200),
+            2 => egui::Color32::from_rgb(35, 125, 60),
+            3 => egui::Color32::from_rgb(200, 45, 45),
+            4 => egui::Color32::from_rgb(105, 50, 160),
+            5 => egui::Color32::from_rgb(150, 75, 20),
+            6 => egui::Color32::from_rgb(0, 120, 130),
+            _ => egui::Color32::from_rgb(40, 40, 40),
         }
     }
 
-    fn draw_board(&mut self, ui: &mut egui::Ui) {
+    fn draw_board(&mut self, ui: &mut egui::Ui, cell_size: f32) {
         egui::Grid::new("board")
             .spacing([CELL_GAP, CELL_GAP])
             .min_col_width(0.0)
+            .min_row_height(0.0)
             .show(ui, |ui| {
                 for row in 0..self.game.height {
                     for col in 0..self.game.width {
@@ -119,38 +138,36 @@ impl MyApp {
                             }
                         }
 
-                        // if cell is in hint highlight it
-                        let mut cell_is_hint: bool = false;
-                        let mut cell_action: Action = Action::Nothing;
-                        for m in &self.hints {
-                            if m.row == cell.row && m.col == cell.col {
-                                cell_is_hint = true;
-                                background_color = egui::Color32::LIGHT_YELLOW;
-                                // display a flag to let the player know to flag
-                                // we do it few lines bellow because response isn't generated
-                                if m.action == Action::Flag {
-                                    cell_action = Action::Flag
-                                }
-                            }
-                        }
-
                         let text = egui::RichText::new(button_text).color(button_color)
-                            .size(CELL_SIZE * 0.5)
+                            .size(cell_size * 0.55)
                             .strong();
 
                         let button = egui::Button::new(text)
-                            .min_size(egui::vec2(CELL_SIZE, CELL_SIZE))
+                            .min_size(egui::vec2(cell_size, cell_size))
                             .fill(background_color)
-                            .corner_radius(0)
-                            .stroke(egui::Stroke::new(0.5, egui::Color32::DARK_GRAY));
+                            .corner_radius(CELL_RADIUS)
+                            .stroke(egui::Stroke::NONE);
 
                         let response = ui.add(button);
 
                         // draw the icons on top of the button
                         if cell.revealed && cell.bomb {
                             draw_mine(ui.painter(), response.rect);
-                        } else if (!cell.revealed && cell.flag) || cell_is_hint && cell_action == Action::Flag {
+                        } else if !cell.revealed && cell.flag {
                             draw_flag(ui.painter(), response.rect);
+                        }
+
+                        // outline hinted cells: green means dig, yellow means flag
+                        for m in &self.hints {
+                            if m.row == cell.row && m.col == cell.col {
+                                let color = if m.action == Action::Flag {HINT_FLAG_COLOR} else {HINT_DIG_COLOR};
+                                ui.painter().rect_stroke(
+                                    response.rect,
+                                    CELL_RADIUS,
+                                    egui::Stroke::new(3.0_f32, color),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
                         }
 
                         if response.clicked() && !cell.flag && !self.game.game_over {
@@ -163,9 +180,9 @@ impl MyApp {
                             self.hints = vec![];
                         }
 
-                        else if response.hovered() && !cell.revealed {
+                        else if response.hovered() && !cell.revealed && !self.game.game_over {
                             ui.painter()
-                            .rect_filled(response.rect, 0, egui::Color32::from_white_alpha(100));
+                            .rect_filled(response.rect, CELL_RADIUS, egui::Color32::from_white_alpha(40));
                         }
 
                     }
@@ -173,62 +190,93 @@ impl MyApp {
                 }
             });
     }
+
+    fn draw_controls(&mut self, ui: &mut egui::Ui) {
+        let button_size = egui::vec2(120.0, 32.0);
+
+        ui.horizontal(|ui| {
+            // center the two buttons
+            let buttons_width = button_size.x * 2.0 + ui.spacing().item_spacing.x;
+            ui.add_space(((ui.available_width() - buttons_width) / 2.0).max(0.0));
+
+            if ui.add(egui::Button::new("New Game").min_size(button_size)).clicked() {
+                self.game = minesweeper::Game::new(self.width, self.heigth, self.bombs);
+                self.hints = vec![]; // empty the hints
+            }
+
+            let hint_button = egui::Button::new("Hint").min_size(button_size);
+            if ui.add_enabled(!self.game.game_over, hint_button).clicked() {
+                self.hints = hint(&self.game.grid);
+            }
+        });
+
+        ui.add_space(SECTION_SPACING);
+
+        // these apply to the next game
+        let max_bombs = self.width * self.heigth / 2;
+        ui.horizontal(|ui| {
+            ui.add_space(((ui.available_width() - 260.0) / 2.0).max(0.0));
+            egui::Grid::new("settings").num_columns(2).show(ui, |ui| {
+                ui.spacing_mut().slider_width = 150.0;
+
+                ui.label("Width");
+                ui.add(egui::Slider::new(&mut self.width, 5..=30));
+                ui.end_row();
+
+                ui.label("Height");
+                ui.add(egui::Slider::new(&mut self.heigth, 5..=13));
+                ui.end_row();
+
+                ui.label("Bombs");
+                ui.add(egui::Slider::new(&mut self.bombs, 5..=max_bombs));
+                ui.end_row();
+            });
+        });
+    }
 }
 
 
 impl App for MyApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut Frame) {
-        egui::CentralPanel::default().show(ui, |ui| {
+        let frame = egui::Frame::new()
+            .fill(BACKGROUND_COLOR)
+            .inner_margin(MARGIN);
+
+        egui::CentralPanel::default().frame(frame).show_inside(ui, |ui| {
+            *ui.visuals_mut() = egui::Visuals::dark();
+            ui.visuals_mut().override_text_color = Some(TEXT_COLOR);
+
             let cols = self.game.width as f32;
             let rows = self.game.height as f32;
 
-            let board_width = cols * CELL_SIZE + (cols - 1.0) * CELL_GAP;
-            let board_height = rows * CELL_SIZE + (rows - 1.0) * CELL_GAP;
-            let size = egui::vec2(board_width, board_height + EXTRA_HEIGHT);
+            // the biggest cell that still fits the window
+            let available = ui.available_size();
+            let fit_width = (available.x - (cols - 1.0) * CELL_GAP) / cols;
+            let fit_height = (available.y - EXTRA_HEIGHT - (rows - 1.0) * CELL_GAP) / rows;
+            let cell_size = fit_width.min(fit_height).clamp(MIN_CELL_SIZE, CELL_SIZE);
+
+            let board_width = cols * cell_size + (cols - 1.0) * CELL_GAP;
+            let board_height = rows * cell_size + (rows - 1.0) * CELL_GAP;
+            let size = egui::vec2(board_width.max(MIN_WIDTH), board_height + EXTRA_HEIGHT);
 
             let rect = egui::Rect::from_center_size(ui.max_rect().center(), size);
 
             ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
                 // Flags on the left, bombs on the right
+                ui.columns(2, |columns| {
+                    draw_counter(&mut columns[0], egui::Align::Min, "FLAGS", self.game.flags.to_string());
+                    draw_counter(&mut columns[1], egui::Align::Max, "BOMBS", self.game.bombs.to_string());
+                });
+
+                ui.add_space(SECTION_SPACING);
                 ui.horizontal(|ui| {
-                    ui.label(format!("Flags: {}", self.game.flags));
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.label(format!("Bombs: {}", self.game.bombs));
-                    });
+                    // center boards that are narrower than the controls
+                    ui.add_space(((ui.available_width() - board_width) / 2.0).max(0.0));
+                    self.draw_board(ui, cell_size);
                 });
-
-                ui.add_space(SECTION_SPACING);
-                self.draw_board(ui);
                 ui.add_space(SECTION_SPACING);
 
-                ui.vertical_centered(|ui| {
-                    if ui.button("New Game").clicked() {
-                        self.game = minesweeper::Game::new(self.width, self.heigth, self.bombs);
-                        self.hints = vec![]; // empty the hints
-                    }
-
-                    if ui.button("Hint").clicked() {
-                        self.hints = hint(&self.game.grid);
-                    }
-
-                    ui.label("Bombs:");
-                    let max_bombs = self.game.width * self.game.height / 2;
-
-                    ui.allocate_ui(egui::vec2(200.0, 20.0), |ui| {
-                        ui.spacing_mut().slider_width = 150.0;
-                        ui.add(egui::Slider::new(&mut self.bombs, 5..=max_bombs));
-                        
-                    });
-                    ui.allocate_ui(egui::vec2(500.0, 20.0), |ui| {
-                        ui.horizontal(|ui| {
-                            ui.spacing_mut().slider_width = 150.0;
-                            ui.label("Width:");
-                            ui.add(egui::Slider::new(&mut self.width, 5..=30));
-                            ui.label("Heigth:");
-                            ui.add(egui::Slider::new(&mut self.heigth, 5..=13));
-                        });
-                    });
-                });
+                self.draw_controls(ui);
             });
         });
     }
@@ -236,11 +284,11 @@ impl App for MyApp {
 
 
 pub fn window_size(game: &minesweeper::Game) -> egui::Vec2 {
-    let padding = 100.0;
+    let padding = 2.0 * MARGIN as f32;
 
     let step = CELL_SIZE + CELL_GAP;
-    let width = game.width as f32 * step - CELL_GAP + padding;
-    let height = game.height as f32 * step - CELL_GAP + EXTRA_HEIGHT + padding;
+    let width = game.width as f32 * step - CELL_GAP;
+    let height = game.height as f32 * step - CELL_GAP + EXTRA_HEIGHT;
 
-    egui::vec2(width.max(250.0), height) // keep room for the slider
+    egui::vec2(width.max(MIN_WIDTH) + padding, height + padding)
 }
