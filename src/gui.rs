@@ -171,7 +171,11 @@ impl MyApp {
                         }
 
                         if response.clicked() && !cell.flag && !self.game.game_over {
-                            self.game.reveal(row, col);
+                            if cell.revealed {
+                                self.game.reveal_neighbors(row, col);
+                            } else {
+                                self.game.reveal(row, col);
+                            }
                             self.hints = vec![];
                         }
 

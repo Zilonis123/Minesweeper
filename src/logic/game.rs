@@ -99,6 +99,9 @@ pub mod minesweeper {
                 }
             }
 
+            
+
+
             cell.revealed = true;
 
             if cell.bomb && !self.game_over {
@@ -111,8 +114,9 @@ pub mod minesweeper {
                 return
             }
 
-            let neighbors: Vec<Cell> = cell.get_neighbors(self);
             // count neighboring bombs
+            let neighbors: Vec<Cell> = cell.get_neighbors(self);
+            
             let neighboring_bombs = neighbors.iter()
             .filter(|neighbor| neighbor.bomb)
             .count();
@@ -123,22 +127,27 @@ pub mod minesweeper {
 
                 // If its first move reveal its neighbors
                 if first_move {
-                    for neighbor in neighbors.iter().filter(|n| !n.bomb) {
-                        if !neighbor.revealed {
-                            self.reveal(neighbor.row, neighbor.col);
-                        }
-                    }
+                    neighbors.iter().filter(|n| !n.bomb && !n.revealed).for_each(|c| {self.reveal(c.row, c.col);});
                 }
             } else {
                 self.grid[row][col] = cell;
-                for neighbor in neighbors.iter().filter(|n| !n.bomb) {
-                    if !neighbor.revealed {
-                        self.reveal(neighbor.row, neighbor.col);
-                    }
-                }
+                neighbors.iter().filter(|n| !n.bomb && !n.revealed).for_each(|c| {self.reveal(c.row, c.col);});
             }
 
             
+        }
+
+        pub fn reveal_neighbors(&mut self, row: usize, col: usize) {
+            let cell = self.grid[row][col];
+            if !cell.revealed {return;}
+
+            let neighbors = cell.get_neighbors(self);
+            if !neighbors.iter().filter(|c| c.bomb && c.flag).count() == cell.number as usize {return;}
+
+            neighbors.iter().filter(|c| !c.bomb && !c.revealed).for_each(|c| {
+                self.reveal(c.row, c.col);
+            });
+                
         }
 
         fn generate_new_grid(width: usize, height: usize, bombs: usize) -> Vec<Vec<Cell>> {
