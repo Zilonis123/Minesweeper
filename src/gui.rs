@@ -193,6 +193,16 @@ impl App for MyApp {
                     ui.allocate_ui(egui::vec2(200.0, 20.0), |ui| {
                         ui.spacing_mut().slider_width = 150.0;
                         ui.add(egui::Slider::new(&mut self.bombs, 5..=max_bombs));
+                        
+                    });
+                    ui.allocate_ui(egui::vec2(500.0, 20.0), |ui| {
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().slider_width = 150.0;
+                            ui.label("Width:");
+                            ui.add(egui::Slider::new(&mut self.width, 5..=30));
+                            ui.label("Heigth:");
+                            ui.add(egui::Slider::new(&mut self.heigth, 5..=13));
+                        });
                     });
                 });
             });
