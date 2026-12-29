@@ -4,7 +4,7 @@ pub mod minesweeper {
     use rand::seq::IteratorRandom;
 
 
-    #[derive(Copy, Clone)]
+    #[derive(Copy, Clone, Debug)]
     pub struct Cell {
         pub row: usize,
         pub col: usize,
@@ -31,7 +31,7 @@ pub mod minesweeper {
             }
         }
 
-        fn get_neighbors(&self, game: &mut Game) -> Vec<Cell> {
+        pub fn get_neighbors(&self, game: &mut Game) -> Vec<Cell> {
             let mut neighbors: Vec<Cell> = Vec::new();
 
             // rows
@@ -70,6 +70,7 @@ pub mod minesweeper {
             neighbors
         }
     }
+    #[derive(Debug)]
     pub struct Game {
         pub width: usize,
         pub height: usize,

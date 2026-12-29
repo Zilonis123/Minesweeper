@@ -1,5 +1,5 @@
 use eframe::{App, Frame, egui};
-use crate::logic::game::minesweeper;
+use crate::logic::{brain::solver::hint, brain::solver::Move, brain::solver::Action, game::minesweeper};
 
 // Board
 const CELL_SIZE: f32 = 50.0;
@@ -64,7 +64,8 @@ pub struct MyApp {
     pub game: minesweeper::Game,
     bombs: usize,
     width: usize,
-    heigth: usize
+    heigth: usize,
+    hints: Vec<Move>
 }
 
 impl Default for MyApp {
@@ -76,7 +77,8 @@ impl Default for MyApp {
             game: minesweeper::Game::new(width, heigth, bombs),
             bombs,
             width,
-            heigth
+            heigth,
+            hints: vec![]
         }
     }
 }
@@ -117,6 +119,21 @@ impl MyApp {
                             }
                         }
 
+                        // if cell is in hint highlight it
+                        let mut cell_is_hint: bool = false;
+                        let mut cell_action: Action = Action::Nothing;
+                        for m in &self.hints {
+                            if m.row == cell.row && m.col == cell.col {
+                                cell_is_hint = true;
+                                background_color = egui::Color32::LIGHT_YELLOW;
+                                // display a flag to let the player know to flag
+                                // we do it few lines bellow because response isn't generated
+                                if m.action == Action::Flag {
+                                    cell_action = Action::Flag
+                                }
+                            }
+                        }
+
                         let text = egui::RichText::new(button_text).color(button_color)
                             .size(CELL_SIZE * 0.5)
                             .strong();
@@ -132,16 +149,18 @@ impl MyApp {
                         // draw the icons on top of the button
                         if cell.revealed && cell.bomb {
                             draw_mine(ui.painter(), response.rect);
-                        } else if !cell.revealed && cell.flag {
+                        } else if (!cell.revealed && cell.flag) || cell_is_hint && cell_action == Action::Flag {
                             draw_flag(ui.painter(), response.rect);
                         }
 
                         if response.clicked() && !cell.flag && !self.game.game_over {
                             self.game.reveal(row, col);
+                            self.hints = vec![];
                         }
 
                         else if response.secondary_clicked() && !self.game.game_over && !cell.revealed {
                             cell.flag(&mut self.game);
+                            self.hints = vec![];
                         }
 
                         else if response.hovered() && !cell.revealed {
@@ -185,6 +204,11 @@ impl App for MyApp {
                 ui.vertical_centered(|ui| {
                     if ui.button("New Game").clicked() {
                         self.game = minesweeper::Game::new(self.width, self.heigth, self.bombs);
+                        self.hints = vec![]; // empty the hints
+                    }
+
+                    if ui.button("Hint").clicked() {
+                        self.hints = hint(&self.game.grid);
                     }
 
                     ui.label("Bombs:");
