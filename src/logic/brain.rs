@@ -1,6 +1,8 @@
 pub mod solver {
 
-    use crate::logic::game::minesweeper::{self, Cell, Game};
+    use std::collections::HashSet;
+
+use crate::logic::game::minesweeper::{self, Cell, Game};
 
     #[derive(PartialEq)]
     pub enum Action {
@@ -30,71 +32,73 @@ pub mod solver {
         let mut moves = Vec::new();
 
         // We could give a hint based on what the game knows.. or we could give a hint based on solvability.
-        let uncovered_cells = grid.iter().flatten().filter(|c| c.revealed && !c.bomb && c.number != 0);
-
-        // check for cells which already have all the flags around them
-        flag_count_check(&mut moves, uncovered_cells.clone(), &mut game);
-
-        // check if a cell has the same amount of empty cells as its value
-        empty_value_check(&mut moves, uncovered_cells.clone(), &mut game);
-
+        
+        
+        let revealed_cells = grid.iter().flatten().filter(|c| c.revealed && c.number != 0);
+        let mut uncovered_cells: Vec<UncoveredCell> = Vec::new();
+        for cell in revealed_cells {
+            let neighbors = cell.get_neighbors(&mut game);
+            let flagged_neighbors = neighbors.iter().filter(|c| c.flag).count();
+            uncovered_cells.push(UncoveredCell{
+                cell, neighbors, flagged_neighbors
+            });
+        }
+        
+        let mut checked: HashSet<(usize, usize)> = HashSet::new();
+        for cell in uncovered_cells {
+            // check for cells which already have all the flags around them
+            dig_forced_cells(&mut moves, &cell, &mut checked);
+            // check if a cell has the same amount of empty cells as its value
+            flag_forced_cells(&mut moves, &cell, &mut checked);
+        }
         moves
     }
 
-    fn empty_value_check<'a>(
-        moves: &mut Vec<Move>,
-        uncovered_cells: impl Iterator<Item = &'a Cell>,
-        game: &mut Game,
-    ) { 
-
-        let mut checked: Vec<(usize, usize)> = Vec::new();
-        for cell in uncovered_cells {
-            let neighbors = cell.get_neighbors(game);
-            let flagged_neighbors = neighbors.iter().filter(|c| c.flag).count();
-            let empty_neighbors = neighbors.iter().filter(|c| c.number == 0 && !c.revealed && !c.flag);
-            let empty_neighbor_count = empty_neighbors.clone().count();
-
-            if empty_neighbor_count+flagged_neighbors == cell.number as usize {
-                // its free to flag if the flags were correct
-                for empty_cell in empty_neighbors {
-                    if checked.contains(&(empty_cell.row, empty_cell.col)) {continue;}
-                    moves.push(Move{
-                        row: empty_cell.row,
-                        col: empty_cell.col,
-                        action: Action::Flag
-                    });
-                    checked.push((empty_cell.row, empty_cell.col));
-                }
-            }
-        }
+    pub struct UncoveredCell<'a> {
+        cell: &'a Cell,
+        neighbors: Vec<Cell>,
+        flagged_neighbors: usize
     }
 
-    fn flag_count_check<'a>(
+    fn flag_forced_cells(
         moves: &mut Vec<Move>,
-        uncovered_cells: impl Iterator<Item = &'a Cell>,
-        game: &mut Game,
-    ) {
-        let mut checked: Vec<(usize, usize)> = Vec::new();
-        for cell in uncovered_cells {
-            let neighbors = cell.get_neighbors(game);
-            let flagged_neighbors = neighbors.iter().filter(|c| c.flag).count();
-            if flagged_neighbors == cell.number as usize {
-                let free_cells = neighbors.iter().filter(|c| !c.flag && !c.revealed);
+        cell: &UncoveredCell,
+        checked: &mut HashSet<(usize, usize)>
+    ) { 
 
-                for cell in free_cells {
-                    if checked.contains(&(cell.row, cell.col)) {
-                        continue;
-                    }
-                    moves.push(Move {
-                        row: cell.row,
-                        col: cell.col,
-                        action: Action::Dig
-                    });
+        let hidden_neighbors: Vec<&Cell> = cell.neighbors.iter().filter(|c| !c.revealed && !c.flag).collect();
 
-                    checked.push((cell.row, cell.col));
-                    // this should be free as long as the flags were placed correctly.
-                }
+        if hidden_neighbors.len()+cell.flagged_neighbors == cell.cell.number as usize {
+            // its free to flag if the flags were correct
+            for empty_cell in hidden_neighbors {
+                if !checked.insert((empty_cell.row, empty_cell.col)) {continue;}
+                moves.push(Move{
+                    row: empty_cell.row,
+                    col: empty_cell.col,
+                    action: Action::Flag
+                });
             }
         }
+        
+    }
+
+    fn dig_forced_cells(
+        moves: &mut Vec<Move>,
+        cell: &UncoveredCell,
+        checked: &mut HashSet<(usize,usize)>
+    ) {
+        
+        if cell.flagged_neighbors == cell.cell.number as usize {
+            let free_cells = cell.neighbors.iter().filter(|c| !c.flag && !c.revealed);
+            for cell in free_cells {
+                if !checked.insert((cell.row, cell.col)) {continue;}
+                moves.push(Move {
+                    row: cell.row,
+                    col: cell.col,
+                    action: Action::Dig
+                });
+            }
+        }
+        
     }
 }
