@@ -213,7 +213,7 @@ impl MyApp {
         ui.add_space(SECTION_SPACING);
 
         // these apply to the next game
-        let max_bombs = self.width * self.heigth / 2;
+        let max_bombs = self.width * self.heigth / 4;
         ui.horizontal(|ui| {
             ui.add_space(((ui.available_width() - 260.0) / 2.0).max(0.0));
             egui::Grid::new("settings").num_columns(2).show(ui, |ui| {
@@ -242,7 +242,7 @@ impl App for MyApp {
             .fill(BACKGROUND_COLOR)
             .inner_margin(MARGIN);
 
-        egui::CentralPanel::default().frame(frame).show_inside(ui, |ui| {
+        egui::CentralPanel::default().frame(frame).show(ui, |ui| {
             *ui.visuals_mut() = egui::Visuals::dark();
             ui.visuals_mut().override_text_color = Some(TEXT_COLOR);
 
