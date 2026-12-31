@@ -74,6 +74,12 @@ pub mod minesweeper {
             
         }
 
+        pub fn is_solved(&self) -> bool {
+            self.grid.iter().flatten().filter(|c| !c.revealed).all(|c| c.bomb)
+
+            // function also returns true if the game has lost and everything is revealed including the bombs.
+        }
+
         pub fn is_first_move(&self) -> bool {
             self.grid.iter().flatten().all(|c| !c.revealed)
         }
@@ -162,10 +168,8 @@ pub mod minesweeper {
             }
 
             // Choose set amount of bombs randomly placed
-            let bombs = Game::choose_random(&mut grid, bombs);
-            for bomb in bombs {
-                bomb.bomb = true;
-            }
+            let mut bombs = Game::choose_random(&mut grid, bombs);
+            bombs.iter_mut().for_each(|c| {c.bomb = true;});
 
             grid
         }

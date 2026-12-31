@@ -157,6 +157,14 @@ impl MyApp {
                             draw_flag(ui.painter(), response.rect);
                         }
 
+
+                        // if game is solved then darken everygrid and disallow input
+                        if self.game.is_solved() {
+                            ui.painter()
+                            .rect_filled(response.rect, CELL_RADIUS, egui::Color32::from_black_alpha(90));
+                            continue;
+                        }
+
                         // outline hinted cells: green means dig, yellow means flag
                         for m in &self.hints {
                             if m.row == cell.row && m.col == cell.col {
@@ -189,6 +197,10 @@ impl MyApp {
                             .rect_filled(response.rect, CELL_RADIUS, egui::Color32::from_white_alpha(40));
                         }
 
+
+
+                        
+
                     }
                     ui.end_row(); // start the next row
                 }
@@ -203,13 +215,20 @@ impl MyApp {
             let buttons_width = button_size.x * 2.0 + ui.spacing().item_spacing.x;
             ui.add_space(((ui.available_width() - buttons_width) / 2.0).max(0.0));
 
-            if ui.add(egui::Button::new("New Game").min_size(button_size)).clicked() {
+            let mut new_game_button = egui::Button::new("New Game").min_size(button_size);
+
+            // add outline to new game.. to indicate that the game has ended
+            if self.game.is_solved() {
+                new_game_button = new_game_button.stroke(egui::Stroke::new(2.0, egui::Color32::YELLOW));
+            }
+
+            if ui.add(new_game_button).clicked() {
                 self.game = minesweeper::Game::new(self.width, self.heigth, self.bombs);
                 self.hints = vec![]; // empty the hints
             }
 
             let hint_button = egui::Button::new("Hint").min_size(button_size);
-            if ui.add_enabled(!self.game.game_over, hint_button).clicked() {
+            if ui.add_enabled(!self.game.game_over && !self.game.is_solved(), hint_button).clicked() {
                 self.hints = hint(&self.game.grid);
             }
         });
