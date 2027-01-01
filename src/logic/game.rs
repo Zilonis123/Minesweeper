@@ -148,7 +148,7 @@ pub mod minesweeper {
             if !cell.revealed {return;}
 
             let neighbors = cell.get_neighbors(self);
-            if !neighbors.iter().filter(|c| c.bomb && c.flag).count() == cell.number as usize {return;}
+            if neighbors.iter().filter(|c| c.bomb && c.flag).count() != cell.number as usize {return;}
 
             neighbors.iter().filter(|c| !c.bomb && !c.revealed).for_each(|c| {
                 self.reveal(c.row, c.col);
